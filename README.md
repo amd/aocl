@@ -171,7 +171,7 @@ configure the build options, and build the unified binary.
 Clone the repository:
 
 ``` console
-$ git clone https://github.com/AMD-AOCL/aocl.git
+$ git clone https://github.com/amd/aocl.git
 $ cd aocl
 ```
 
