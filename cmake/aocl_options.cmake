@@ -55,8 +55,8 @@ set_property(CACHE AOCL_MT_RUNTIME PROPERTY STRINGS auto serial pthread openmp g
 set(AOCL_INT_SIZE "auto" CACHE STRING "Integer size: auto|lp64|ilp64")
 set_property(CACHE AOCL_INT_SIZE PROPERTY STRINGS auto lp64 ilp64)
 
-set(AOCL_ARCH "auto" CACHE STRING "Target architecture: auto|zen2|zen3|zen4|zen5|amdzen|native")
-set_property(CACHE AOCL_ARCH PROPERTY STRINGS auto zen2 zen3 zen4 zen5 amdzen native)
+set(AOCL_ARCH "auto" CACHE STRING "Target architecture: auto|zen2|zen3|zen4|zen5|zen6|amdzen|native")
+set_property(CACHE AOCL_ARCH PROPERTY STRINGS auto zen2 zen3 zen4 zen5 zen6 amdzen native)
 
 set(AOCL_DTL "off" CACHE STRING "Global DTL (debug/trace logging) default: off|on")
 set_property(CACHE AOCL_DTL PROPERTY STRINGS off on)
@@ -64,7 +64,7 @@ set_property(CACHE AOCL_DTL PROPERTY STRINGS off on)
 _aocl_validate_enum(AOCL_LINKAGE    auto shared static)
 _aocl_validate_enum(AOCL_MT_RUNTIME auto serial pthread openmp gomp libomp iomp)
 _aocl_validate_enum(AOCL_INT_SIZE   auto lp64 ilp64)
-_aocl_validate_enum(AOCL_ARCH       auto zen2 zen3 zen4 zen5 amdzen native)
+_aocl_validate_enum(AOCL_ARCH       auto zen2 zen3 zen4 zen5 zen6 amdzen native)
 _aocl_validate_enum(AOCL_DTL        off on)
 
 # ---------------------------------------------------------------------------
