@@ -30,6 +30,31 @@ class TestCppMangledRenaming(unittest.TestCase):
             '_ZN7aoclfoo3barEv'
         )
 
+    def test_namespace_coincidentally_starting_with_bare_prefix_is_still_renamed(self):
+        # Regression: a prefix with no trailing separator (e.g. "aocl") is also
+        # a coincidental TEXTUAL prefix of unrelated AOCL namespaces such as
+        # "aoclsparse" -- it must still get renamed (to "aoclaoclsparse"), not
+        # skipped as "already prefixed". Skipping it left AOCL-Sparse's
+        # namespace/type tags out of sync with its always-renamed function
+        # symbols, breaking compilation of consumers that uniformly apply the
+        # prefix (e.g. renamed-symbol test harnesses).
+        sym = '_ZN10aoclsparse2mvEv'  # namespace aoclsparse { void mv(); }
+        self.assertEqual(
+            rename_symbols.rename_mangled_symbol_with_namespace(sym, 'aocl'),
+            '_ZN14aoclaoclsparse2mvEv'
+        )
+
+    def test_namespace_already_carrying_prefix_with_separator_is_not_doubled(self):
+        # A prefix that supplies its own trailing separator ("aocl_") DOES mark
+        # a name that already starts with it as "already branded" -- mirrors
+        # the AOCL-Compression "aocl_compression_desc" case, which must not
+        # become "aocl_aocl_compression_desc".
+        sym = '_ZN6aocl_x3fooEv'  # namespace aocl_x { void foo(); }
+        self.assertEqual(
+            rename_symbols.rename_mangled_symbol_with_namespace(sym, 'aocl_'),
+            sym
+        )
+
     def test_const_qualified_nested_name(self):
         sym = '_ZNK3foo3barEv'
         # Validate broad "any user prefix" behavior:
@@ -288,6 +313,28 @@ class TestCppMangledRenaming(unittest.TestCase):
             self.assertIn('inline void mylib_52_potrf(', updated)
             self.assertIn('mylib_52_potrf(uplo);', updated)
             self.assertIn('// namespace mylib_52_libflame', updated)
+
+    def test_aocl_lib_type_enum_renames_coincidental_prefix(self):
+        # Regression for the AOCL-Sparse + "aocl"/"AOCL" prefix bug: a name
+        # like "aoclsparse_mat_descr" textually starts with the bare prefix
+        # "aocl" by coincidence, not because it already carries an
+        # "aocl"-branding token, so it must still be renamed like every other
+        # collected AOCL type/enum name.
+        names = {'aoclsparse_mat_descr', 'aoclsparse_status'}
+        header_in = 'aoclsparse_status f(aoclsparse_mat_descr *d);\n'
+        header_out = rename_symbols.apply_aocl_lib_type_enum_renames(header_in, 'aocl', names)
+        self.assertIn('aoclaoclsparse_status f(aoclaoclsparse_mat_descr *d);', header_out)
+
+    def test_aocl_lib_type_enum_renames_already_prefixed_with_separator(self):
+        # A prefix ending in '_' (e.g. "aocl_") DOES treat a name that already
+        # starts with it as already branded -- mirrors AOCL-Compression's
+        # "aocl_compression_desc", which must stay bare rather than become
+        # "aocl_aocl_compression_desc".
+        names = {'aocl_compression_desc', 'aoclsparse_mat_descr'}
+        header_in = 'aocl_compression_desc c; aoclsparse_mat_descr d;\n'
+        header_out = rename_symbols.apply_aocl_lib_type_enum_renames(header_in, 'aocl_', names)
+        self.assertIn('aocl_compression_desc c;', header_out)
+        self.assertIn('aocl_aoclsparse_mat_descr d;', header_out)
 
     def test_cpp_namespace_fallback_not_derived_from_da_only_mapping(self):
         symbol_mapping = {
