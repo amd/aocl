@@ -1322,11 +1322,16 @@ message(STATUS "Original headers    : ${INSTALL_PATH}/include")
 message(STATUS "Renamed headers     : ${INSTALL_PATH}/renamed/include")
 
 # ---------------------------------------------------------------------------
-# 11. Prune renamed/lib down to the final umbrella library only
+# 11. Prune renamed/lib down to the final umbrella deliverable(s)
 # ---------------------------------------------------------------------------
 # Shared build:  keep aocl.dll + aocl.lib (Win) or libaocl.so (Linux)
 # Static build:  keep aocl_static.lib renamed to aocl.lib (Win)
 #                or libaocl.a (Linux, already correctly named)
+#
+# Linux is NOT mutually exclusive between static/shared: aocl_unified.cmake
+# ships BOTH libaocl.a and libaocl.so whenever a shared build is configured,
+# so the renamed output must keep both too -- libaocl.a unconditionally, plus
+# libaocl.so* (and any versioned symlinks) when CREATE_SO produced one.
 set(_renamed_dir "${INSTALL_PATH}/renamed/lib")
 file(GLOB _renamed_artifacts
     "${_renamed_dir}/*.lib"
@@ -1357,14 +1362,17 @@ if(_PLATFORM STREQUAL "Windows")
         list(APPEND _keep "${_renamed_dir}/${LIBNAME}.lib")
     endif()
 else()
+    # Linux static archive is always a real deliverable (mirrors
+    # aocl_unified.cmake shipping libaocl.a whether or not shared is also
+    # built); harmless to list even when it wasn't produced -- _keep is just
+    # a membership filter over whatever actually exists in _renamed_artifacts.
+    list(APPEND _keep "${_renamed_dir}/lib${LIBNAME}.a")
     if(CREATE_SO)
-        # Linux shared: keep lib${LIBNAME}.so (and any versioned symlinks).
+        # Also keep lib${LIBNAME}.so (and any versioned symlinks) -- shipped
+        # ALONGSIDE the static archive, not instead of it.
         file(GLOB _so_keepers "${_renamed_dir}/lib${LIBNAME}.so*")
         list(APPEND _keep ${_so_keepers})
-    else()
-        # Linux static: keep lib${LIBNAME}.a.
-        list(APPEND _keep "${_renamed_dir}/lib${LIBNAME}.a")
-    endif()
+     endif()
 endif()
 
 set(_removed 0)
