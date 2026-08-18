@@ -210,7 +210,10 @@ function(create_shared_library_linux RENAMED_STATIC ORIGINAL_SO OUT_SO)
     message(STATUS "  Version script exports: ${_n_renamed}")
 
     # --- build the compiler command ---
+    # Embed the SONAME the file will carry once step 11b (in rename_symbols.cmake)
+    set(_soname "${_lib_base}.so")
     set(_cmd "${COMPILER}" -shared -o "${_output_so}"
+        "-Wl,-soname,${_soname}"
         -Wl,--whole-archive "${RENAMED_STATIC}" -Wl,--no-whole-archive
         "-Wl,--version-script,${_verscript}"
     )

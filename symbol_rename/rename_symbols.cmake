@@ -1414,6 +1414,19 @@ if(PRUNE_STAGING_LIBS)
             # their *_static.lib re-run input.
             list(APPEND _staging_keep "${_staging_dir}/${LIBNAME}.lib")
         endif()
+    else()
+        # Linux: *.lib/*.dll/*.exp never match anything here, so this glob only
+        # ever catches *.txt -- which is BOTH this script's own intermediate
+        # objcopy map files (${_staging_dir}/${LIBNAME}_map.txt, combined_map.txt
+        # -- see "4. Map file generation" above, written into this same staging
+        # dir) AND the aocl_manifest.txt sidecar aocl_unified.cmake installs here
+        # as a PERMANENT deliverable (also embedded as an ELF section in
+        # libaocl.{a,so} -- not a staging leftover at all). Without this branch,
+        # _staging_keep stayed empty on Linux and aocl_manifest.txt was pruned
+        # right along with the real map.txt litter. Keep the manifest; let
+        # everything else the glob matched (the map.txt files) be pruned as
+        # originally intended.
+        list(APPEND _staging_keep "${_staging_dir}/aocl_manifest.txt")
     endif()
     set(_staging_removed 0)
     foreach(_f IN LISTS _staging_artifacts)

@@ -503,9 +503,21 @@ function(add_symbol_renaming_target)
         else()
             # Base runtime the recreated .so always needs: the aggregate carries
             # C++ objects but is re-linked with the C compiler driver, so libstdc++
-            # and libpthread are added explicitly. Every component third-party dep
-            # (Fortran runtime, OpenMP, OpenSSL, ...) comes from the shared list.
-            set(SO_ADDITIONAL_LIBS "-lstdc++" "-lpthread" ${_aocl_external_libs})
+            # and libpthread are added explicitly. libm is added for the same
+            # reason: the ORIGINAL libaocl.so is linked by CMake choosing the C++
+            # driver (g++) as its link language -- since C++ objects are always
+            # present (Utils/DA/Sparse/Crypto) -- and g++ auto-links libm as part
+            # of its own default spec, even with no explicit -lm anywhere in
+            # _runtime_libs (confirmed: `g++ -shared` with no -lm still records
+            # NEEDED libm.so.6; plain `gcc -shared` does not). The renamed re-link
+            # always uses the plain C compiler driver (${CMAKE_C_COMPILER} below),
+            # which gets no such freebie, so without a Fortran-bearing component
+            # (whose CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES happens to include "m")
+            # to mask it, the renamed .so silently drops its libm dependency and
+            # ships with unresolved sincos/sincosf-style references. Every OTHER
+            # component third-party dep (Fortran runtime, OpenMP, OpenSSL, ...)
+            # comes from the shared list.
+            set(SO_ADDITIONAL_LIBS "-lstdc++" "-lpthread" "-lm" ${_aocl_external_libs})
             add_custom_target(rename_symbols
                 COMMAND ${CMAKE_COMMAND}
                         -DINSTALL_PATH=${INSTALL_PACKAGE_PATH}
