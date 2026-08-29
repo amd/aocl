@@ -28,7 +28,7 @@ endif()
 # Discover which AOCL libraries the parent enabled
 # -----------------------------------------------------------------------------
 set(ENABLED_LIBS "")
-foreach(_lib UTILS BLAS LAPACK SPARSE CRYPTO LIBM COMPRESSION DA LIBMEM OPENRNG)
+foreach(_lib UTILS BLAS LAPACK SPARSE CRYPTO LIBM COMPRESSION DA LIBMEM OPENRNG FFTZ)
     if(ENABLE_AOCL_${_lib})
         list(APPEND ENABLED_LIBS "${_lib}")
     endif()
@@ -265,7 +265,7 @@ endfunction()
 
 # Helper: per-library compile defines. Avoids 9x duplication.
 function(_aocl_apply_lib_defines _target)
-    foreach(_lib BLAS LAPACK SPARSE LIBM COMPRESSION CRYPTO DA LIBMEM OPENRNG UTILS)
+    foreach(_lib BLAS LAPACK SPARSE LIBM COMPRESSION CRYPTO DA LIBMEM OPENRNG UTILS FFTZ)
         if(ENABLE_AOCL_${_lib})
             target_compile_definitions(${_target} PRIVATE ENABLE_${_lib})
         endif()

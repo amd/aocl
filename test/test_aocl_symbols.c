@@ -70,6 +70,10 @@
 #include "openrng.h"
 #endif
 
+#ifdef ENABLE_FFTZ
+#include "aoclfftz.h"
+#endif
+
 /* NOTE: The AOCL-Crypto functions are declared by <alcp/cipher.h> (included
  * above) in both original and renamed builds, so no manual extern block is
  * needed here. A manual block would also have to be placed after the prefix
@@ -289,6 +293,11 @@ extern size_t AMD_STRLEN(const char* s);
     #define OPENRNG_RNG_METHOD_GAUSSIAN_BM2 CONCAT(SYMBOL_PREFIX_TOKEN_UPPER, VSL_RNG_METHOD_GAUSSIAN_BOXMULLER2)
     #define OPENRNG_STREAM_STATE_PTR        CONCAT(SYMBOL_PREFIX_TOKEN_UPPER, VSLStreamStatePtr)
 
+    // AOCL-FFTZ functions (only function names are prefixed; header types/enums stay bare)
+    #define AOCLFFTZ_SETUP_D   PREFIX_LOWER(aoclfftz_setup_d)
+    #define AOCLFFTZ_EXECUTE   PREFIX_LOWER(aoclfftz_execute)
+    #define AOCLFFTZ_DESTROY   PREFIX_LOWER(aoclfftz_destroy)
+
     #define SYMBOL_PREFIX SYMBOL_PREFIX_STR
 #else
     // Original symbols (no prefix)
@@ -400,6 +409,11 @@ extern size_t AMD_STRLEN(const char* s);
     #define OPENRNG_RNG_METHOD_UNIFORM_STD  VSL_RNG_METHOD_UNIFORM_STD
     #define OPENRNG_RNG_METHOD_GAUSSIAN_BM2 VSL_RNG_METHOD_GAUSSIAN_BOXMULLER2
     #define OPENRNG_STREAM_STATE_PTR        VSLStreamStatePtr
+
+    // AOCL-FFTZ functions
+    #define AOCLFFTZ_SETUP_D   aoclfftz_setup_d
+    #define AOCLFFTZ_EXECUTE   aoclfftz_execute
+    #define AOCLFFTZ_DESTROY   aoclfftz_destroy
 
     #define SYMBOL_PREFIX "None"
 #endif
@@ -1715,6 +1729,70 @@ void test_openrng(void) {
 }
 #endif // ENABLE_OPENRNG
 
+#ifdef ENABLE_FFTZ
+void test_fftz(void) {
+    printf("\n=== Testing AOCL-FFTZ with symbol prefix: %s ===\n", SYMBOL_PREFIX);
+
+    // 1D complex-to-complex forward FFT of length 8, in-place, single-threaded.
+    aoclfftz_dim_t dims[] = {{.n = 8, .in_stride = 1, .out_stride = 1}};
+    aoclfftz_dim_t vecs[] = {{.n = 1, .in_stride = 8, .out_stride = 8}};
+    double buf[16];
+
+    // x[i] = i + 0j, stored as interleaved re/im doubles.
+    for (int i = 0; i < 8; i++) {
+        buf[2 * i]     = (double)i;
+        buf[2 * i + 1] = 0.0;
+    }
+
+    aoclfftz_prob_desc_d problem = {
+        .in  = buf,
+        .out = buf,
+        .dim_rank = 1,
+        .vec_rank = 1,
+        .dims = dims,
+        .vecs = vecs,
+        .flags = {
+            0, // fft_type       : complex
+            0, // fft_direction  : forward
+            0, // storage_order  : in-order
+            0, // fft_placement  : in-place
+            0, // transpose_mode : FFT
+            0  // bit_reproducibility : disabled
+        },
+        .pthr_fft = {.num_threads = 1, .dynamic_load_model = 0},
+        .cntrl_params = {
+            .opt_level = 0,
+            .opt_off = 1,
+            .logger_mode = AOCLFFTZ_LOG_NONE,
+            .measure_stats = 0,
+        },
+    };
+
+    printf("\n1. aoclfftz_setup_d (1D complex forward, N=8, in-place):\n");
+    void* handle = AOCLFFTZ_SETUP_D(&problem);
+    if (handle == NULL) {
+        printf("   \xE2\x9C\x97 Setup failed (NULL handle)\n");
+        return;
+    }
+    printf("   \xE2\x9C\x93 Solution handle created\n");
+
+    printf("2. aoclfftz_execute:\n");
+    aoclfftz_error_type res = AOCLFFTZ_EXECUTE(handle);
+    if (res != AOCLFFTZ_SUCCESS) {
+        printf("   \xE2\x9C\x97 Execution failed (res = %d)\n", res);
+        AOCLFFTZ_DESTROY(handle);
+        return;
+    }
+    printf("   \xE2\x9C\x93 Execution succeeded (X[0] = %.2f%+.2fi)\n", buf[0], buf[1]);
+
+    printf("3. aoclfftz_destroy:\n");
+    AOCLFFTZ_DESTROY(handle);
+    printf("   \xE2\x9C\x93 Solution handle destroyed\n");
+
+    printf("\n\xE2\x9C\x93 All AOCL-FFTZ tests completed!\n");
+}
+#endif // ENABLE_FFTZ
+
 void test_symbol_renaming(void) {
     printf("\n=== Symbol Renaming Configuration ===\n");
     
@@ -1761,6 +1839,9 @@ int main(int argc, char* argv[]) {
 #endif
 #ifdef ENABLE_OPENRNG
     printf("Testing AOCL-OpenRNG\n");
+#endif
+#ifdef ENABLE_FFTZ
+    printf("Testing AOCL-FFTZ\n");
 #endif
 #if defined(ENABLE_BLAS) || defined(ENABLE_LAPACK)
     printf("All precisions: S, D, C, Z\n");
@@ -1818,6 +1899,11 @@ int main(int argc, char* argv[]) {
 #ifdef ENABLE_OPENRNG
     // AOCL-OpenRNG tests
     test_openrng();
+#endif
+
+#ifdef ENABLE_FFTZ
+    // AOCL-FFTZ tests
+    test_fftz();
 #endif
     
     printf("\n========================================\n");
