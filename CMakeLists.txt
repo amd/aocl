@@ -390,7 +390,11 @@ function(add_symbol_renaming_target)
         # separate cmake -P process, so pass a resolved path/flag (not a target).
         if(ENABLE_MULTITHREADING)
             if(WIN32)
-                if(AOCL_TB_FORTRAN_LIBDIR AND EXISTS "${AOCL_TB_FORTRAN_LIBDIR}/libiomp5md.lib")
+                # Threaded non-Fortran builds (e.g. FFTZ) still need OpenMP at the
+                # renamed-DLL re-link: prefer the build's OpenMP lib, else libiomp5md.
+                if(OpenMP_libomp_LIBRARY AND EXISTS "${OpenMP_libomp_LIBRARY}")
+                    list(APPEND _aocl_external_libs "${OpenMP_libomp_LIBRARY}")
+                elseif(AOCL_TB_FORTRAN_LIBDIR AND EXISTS "${AOCL_TB_FORTRAN_LIBDIR}/libiomp5md.lib")
                     list(APPEND _aocl_external_libs "${AOCL_TB_FORTRAN_LIBDIR}/libiomp5md.lib")
                 endif()
             elseif(OpenMP_libomp_LIBRARY AND EXISTS "${OpenMP_libomp_LIBRARY}")
