@@ -1375,6 +1375,15 @@ else()
      endif()
 endif()
 
+# The manifest sidecar (installed to INSTALL_PATH/lib by aocl_unified.cmake) is
+# a permanent deliverable and describes the same library content (renaming only
+# touches symbol names), so ship a copy next to the renamed library too. Copy
+# it before pruning and keep it, since the *.txt glob above would match it.
+if(EXISTS "${INSTALL_PATH}/lib/aocl_manifest.txt")
+    file(COPY "${INSTALL_PATH}/lib/aocl_manifest.txt" DESTINATION "${_renamed_dir}")
+    list(APPEND _keep "${_renamed_dir}/aocl_manifest.txt")
+endif()
+
 set(_removed 0)
 foreach(_f IN LISTS _renamed_artifacts)
     list(FIND _keep "${_f}" _idx)
