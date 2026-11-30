@@ -3,6 +3,8 @@
 import importlib.util
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -44,15 +46,20 @@ class TestCppMangledRenaming(unittest.TestCase):
             '_ZN14aoclaoclsparse2mvEv'
         )
 
-    def test_namespace_already_carrying_prefix_with_separator_is_not_doubled(self):
-        # A prefix that supplies its own trailing separator ("aocl_") DOES mark
-        # a name that already starts with it as "already branded" -- mirrors
-        # the AOCL-Compression "aocl_compression_desc" case, which must not
-        # become "aocl_aocl_compression_desc".
+    def test_namespace_starting_with_prefix_is_still_renamed(self):
         sym = '_ZN6aocl_x3fooEv'  # namespace aocl_x { void foo(); }
+        renamed = rename_symbols.rename_mangled_symbol_with_namespace(sym, 'aocl_')
+        self.assertEqual(renamed, '_ZN11aocl_aocl_x3fooEv')
+        ns_map = rename_symbols.build_namespace_rename_map({sym: renamed})
+        self.assertIn('namespace aocl_aocl_x {',
+                      rename_symbols.apply_namespace_renames('namespace aocl_x {', ns_map))
+
+    def test_mangled_type_starting_with_prefix_is_still_renamed(self):
+        symbol = '_ZN3foo3barE21aocl_compression_desc'
         self.assertEqual(
-            rename_symbols.rename_mangled_symbol_with_namespace(sym, 'aocl_'),
-            sym
+            rename_symbols.rename_mangled_symbol_with_namespace(
+                symbol, 'aocl_', type_names={'aocl_compression_desc'}),
+            '_ZN8aocl_foo3barE26aocl_aocl_compression_desc'
         )
 
     def test_const_qualified_nested_name(self):
@@ -154,6 +161,7 @@ class TestCppMangledRenaming(unittest.TestCase):
             '_ZN3foo3barEv',      # nested -> should rename
             '_ZSt4cout',          # std -> should skip
             'dgemm_',             # C symbol -> should rename
+            'aocl_symbol_name',   # existing prefix -> still rename
         ]
 
         with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tf:
@@ -165,6 +173,7 @@ class TestCppMangledRenaming(unittest.TestCase):
             self.assertNotIn('_ZSt4cout', mapping)
             self.assertEqual(mapping['_ZN3foo3barEv'], '_ZN8AOCL_foo3barEv')
             self.assertEqual(mapping['dgemm_'], 'aocl_dgemm_')
+            self.assertEqual(mapping['aocl_symbol_name'], 'aocl_aocl_symbol_name')
         finally:
             if os.path.exists(map_path):
                 os.remove(map_path)
@@ -325,15 +334,11 @@ class TestCppMangledRenaming(unittest.TestCase):
         header_out = rename_symbols.apply_aocl_lib_type_enum_renames(header_in, 'aocl', names)
         self.assertIn('aoclaoclsparse_status f(aoclaoclsparse_mat_descr *d);', header_out)
 
-    def test_aocl_lib_type_enum_renames_already_prefixed_with_separator(self):
-        # A prefix ending in '_' (e.g. "aocl_") DOES treat a name that already
-        # starts with it as already branded -- mirrors AOCL-Compression's
-        # "aocl_compression_desc", which must stay bare rather than become
-        # "aocl_aocl_compression_desc".
+    def test_aocl_lib_type_enum_renames_existing_prefix(self):
         names = {'aocl_compression_desc', 'aoclsparse_mat_descr'}
         header_in = 'aocl_compression_desc c; aoclsparse_mat_descr d;\n'
         header_out = rename_symbols.apply_aocl_lib_type_enum_renames(header_in, 'aocl_', names)
-        self.assertIn('aocl_compression_desc c;', header_out)
+        self.assertIn('aocl_aocl_compression_desc c;', header_out)
         self.assertIn('aocl_aoclsparse_mat_descr d;', header_out)
 
     def test_cpp_namespace_fallback_not_derived_from_da_only_mapping(self):
@@ -344,6 +349,69 @@ class TestCppMangledRenaming(unittest.TestCase):
         api_map = rename_symbols.build_api_prefix_rename_map(symbol_mapping)
         self.assertEqual(api_map.get('da_'), 'mylib_52da_')
         self.assertEqual(rename_symbols.build_cpp_namespace_fallback_map(api_map), {})
+
+
+@unittest.skipUnless(os.name == 'nt', 'Windows rename engine requires Windows')
+class TestWindowsRenameEngine(unittest.TestCase):
+    def test_namespace_and_compression_prefixes(self):
+        powershell = shutil.which('powershell.exe') or shutil.which('pwsh.exe')
+        compiler = shutil.which('clang-cl.exe')
+        nm = shutil.which('llvm-nm.exe')
+        if not all((powershell, compiler, nm)):
+            self.skipTest('PowerShell, clang-cl and llvm-nm are required')
+
+        script = os.path.abspath(os.path.join(
+            _THIS_DIR, '..', 'symbol_rename', 'rename_engine_windows.ps1'))
+        with tempfile.TemporaryDirectory() as td:
+            source = os.path.join(td, 'fixture.cpp')
+            obj = os.path.join(td, 'fixture.obj')
+            with open(source, 'w', encoding='utf-8') as f:
+                f.write('extern "C" int aocl_symbol_name() { return 0; }\n'
+                        'struct aocl_compression_desc { int value; };\n'
+                        'namespace aoclsparse { template<class T> void mv(T) {} '
+                        'template void mv<float>(float); }\n'
+                        'namespace aocl_ready { void f(aocl_compression_desc) {} }\n')
+            subprocess.run([compiler, '/nologo', '/c', source, '/Fo' + obj],
+                           check=True, capture_output=True, text=True)
+            for prefix in ('aocl', 'aocl_'):
+                with self.subTest(prefix=prefix):
+                    inc = os.path.join(td, prefix)
+                    os.mkdir(inc)
+                    sparse = os.path.join(inc, 'aoclsparse.hpp')
+                    compression = os.path.join(inc, 'aocl_compression.h')
+                    with open(sparse, 'w', encoding='utf-8') as f:
+                        f.write('namespace aoclsparse { template<class T> void mv(T); }\n'
+                                'namespace aocl_ready { void f(); }\n')
+                    with open(compression, 'w', encoding='utf-8') as f:
+                        f.write('typedef struct aocl_compression_desc { int value; } '
+                                'aocl_compression_desc;\n')
+                    mapping = os.path.join(td, prefix + '.txt')
+                    common = [powershell, '-NoProfile', '-ExecutionPolicy', 'Bypass',
+                              '-File', script]
+                    subprocess.run(common + ['-Mode', 'map', '-LibFile', obj, '-LlvmNm', nm,
+                                             '-OutMap', mapping, '-Prefix', prefix,
+                                             '-IncludeDir', inc],
+                                   check=True, capture_output=True, text=True)
+                    with open(mapping, encoding='ascii') as f:
+                        pairs = dict(line.rstrip().split(' ', 1) for line in f if line.strip())
+                    self.assertEqual(pairs['aocl_symbol_name'], prefix + 'aocl_symbol_name')
+                    sparse_pair = next((old, new) for old, new in pairs.items()
+                                       if old.startswith('??$mv@M@aoclsparse@@'))
+                    self.assertIn('@' + prefix + 'aoclsparse@@', sparse_pair[1])
+                    ready = next(new for old, new in pairs.items() if '@aocl_ready@@' in old)
+                    self.assertIn('@' + prefix + 'aocl_ready@@', ready)
+                    self.assertIn('U' + prefix + 'aocl_compression_desc@', ready)
+
+                    subprocess.run(common + ['-Mode', 'headers', '-MapFile', mapping,
+                                             '-IncludeDir', inc, '-UpperPrefix', prefix.upper()],
+                                   check=True, capture_output=True, text=True)
+                    with open(sparse, encoding='utf-8') as f:
+                        header = f.read()
+                    self.assertIn('namespace ' + prefix + 'aoclsparse', header)
+                    self.assertIn('namespace ' + prefix + 'aocl_ready', header)
+                    with open(compression, encoding='utf-8') as f:
+                        expected = prefix + 'aocl_compression_desc'
+                        self.assertIn('} ' + expected + ';', f.read())
 
 
 if __name__ == '__main__':

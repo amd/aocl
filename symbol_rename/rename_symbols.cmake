@@ -455,16 +455,13 @@ macro(_rename_itanium_symbol SYM PREFIX_TOKEN)
                 if(_end LESS_EQUAL _sym_len)
                     string(SUBSTRING "${SYM}" ${_start} ${_name_len} _first_comp)
 
-                    # Avoid double-prefixing
-                    if(NOT "${_first_comp}" MATCHES "^${_tok}")
-                        set(_new_comp "${_tok}${_first_comp}")
-                        string(LENGTH "${_new_comp}" _new_comp_len)
+                    set(_new_comp "${_tok}${_first_comp}")
+                    string(LENGTH "${_new_comp}" _new_comp_len)
 
-                        # Rebuild: prefix + N + CV-quals + new_len + new_comp + rest
-                        string(SUBSTRING "${SYM}" 0 ${_i}   _head)  # everything up to (not incl) digit start
-                        string(SUBSTRING "${SYM}" ${_end} -1 _tail)  # everything after first component
-                        set(_RENAMED_SYM "${_head}${_new_comp_len}${_new_comp}${_tail}")
-                    endif()
+                    # Rebuild: prefix + N + CV-quals + new_len + new_comp + rest
+                    string(SUBSTRING "${SYM}" 0 ${_i}   _head)  # everything up to (not incl) digit start
+                    string(SUBSTRING "${SYM}" ${_end} -1 _tail)  # everything after first component
+                    set(_RENAMED_SYM "${_head}${_new_comp_len}${_new_comp}${_tail}")
                 endif()
             endif()
         endif()
@@ -644,8 +641,7 @@ macro(_rename_msvc_symbol SYM PREFIX_TOKEN)
                         math(EXPR _inject_at "${_lastAt0} + 1")
                     endif()
 
-                    # Build result with prefix injected at _inject_at, but
-                    # only if the segment isn't already prefixed (idempotent).
+                    # Build result with prefix injected at _inject_at.
                     # A FUNCTION-NAME injection (_inject_at == _op_len) uses the
                     # case-aware intelligent prefix; a NAMESPACE keeps _tok.
                     if(_inject_at EQUAL _op_len)
@@ -663,18 +659,7 @@ macro(_rename_msvc_symbol SYM PREFIX_TOKEN)
                     endif()
                     string(SUBSTRING "${SYM}" 0 ${_inject_at} _head)
                     string(SUBSTRING "${SYM}" ${_inject_at} -1 _tail)
-                    string(LENGTH "${_use_tok}" _tok_len)
-                    string(LENGTH "${_tail}" _tail_len)
-                    set(_already_prefixed FALSE)
-                    if(_tail_len GREATER_EQUAL _tok_len)
-                        string(SUBSTRING "${_tail}" 0 ${_tok_len} _tail_pfx)
-                        if("${_tail_pfx}" STREQUAL "${_use_tok}")
-                            set(_already_prefixed TRUE)
-                        endif()
-                    endif()
-                    if(NOT _already_prefixed)
-                        set(_RENAMED_SYM "${_head}${_use_tok}${_tail}")
-                    endif()
+                    set(_RENAMED_SYM "${_head}${_use_tok}${_tail}")
                 endif()
             endif()
 

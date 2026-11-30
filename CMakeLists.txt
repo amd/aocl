@@ -518,6 +518,12 @@ function(add_symbol_renaming_target)
             # component third-party dep (Fortran runtime, OpenMP, OpenSSL, ...)
             # comes from the shared list.
             set(SO_ADDITIONAL_LIBS "-lstdc++" "-lpthread" "-lm" ${_aocl_external_libs})
+            # The rename engine relinks with the C compiler directly, so pass the
+            # GNU-driver spelling of CMake's LINKER:-Bsymbolic-functions option.
+            set(_rename_shared_linker_flags "${CMAKE_SHARED_LINKER_FLAGS}")
+            if(AOCL_LINKAGE_EFFECTIVE STREQUAL "shared")
+                string(APPEND _rename_shared_linker_flags " -Wl,-Bsymbolic-functions")
+            endif()
             add_custom_target(rename_symbols
                 COMMAND ${CMAKE_COMMAND}
                         -DINSTALL_PATH=${INSTALL_PACKAGE_PATH}
@@ -526,7 +532,7 @@ function(add_symbol_renaming_target)
                         ${_create_so_arg}
                         "-DSO_LIBS=${SO_ADDITIONAL_LIBS}"
                         -DCOMPILER=${CMAKE_C_COMPILER}
-                        "-DLINKER_FLAGS=${CMAKE_SHARED_LINKER_FLAGS}"
+                        "-DLINKER_FLAGS=${_rename_shared_linker_flags}"
                         -P ${CMAKE_SOURCE_DIR}/symbol_rename/rename_symbols.cmake
                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
                 COMMENT "Symbol renaming (Linux) with ${SYMBOL_RENAME_PREFIX} prefix (run after install)"
@@ -551,7 +557,7 @@ function(add_symbol_renaming_target)
                             ${_create_so_arg}
                             \"-DSO_LIBS=${SO_ADDITIONAL_LIBS}\"
                             -DCOMPILER=${CMAKE_C_COMPILER}
-                            \"-DLINKER_FLAGS=${CMAKE_SHARED_LINKER_FLAGS}\"
+                            \"-DLINKER_FLAGS=${_rename_shared_linker_flags}\"
                             -DPRUNE_STAGING_LIBS=ON
                             -P \"\${RENAME_SCRIPT}\"
                     WORKING_DIRECTORY \"${CMAKE_SOURCE_DIR}\"

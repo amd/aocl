@@ -37,7 +37,7 @@ if(ENABLE_AOCL_COMPRESSION)
     # Source selection (precedence: local path > submodules > git clone).
     set(COMPRESSION_PATH "" CACHE STRING "Local path of AOCL-Compression source (parent dir containing 'aocl-compression'); overrides submodules/git")
     set(COMPRESSION_GIT_REPOSITORY "https://github.com/amd/aocl-compression.git" CACHE STRING "AOCL-Compression git repository (used when submodules are off and COMPRESSION_PATH is empty)")
-    set(COMPRESSION_GIT_TAG "amd-main" CACHE STRING "AOCL-Compression git branch/tag")
+    set(COMPRESSION_GIT_TAG "6.0.1" CACHE STRING "AOCL-Compression git branch/tag")
 
     # Per-component threading (inherit => identical to the global value).
     aocl_resolve_component(COMPRESSION)

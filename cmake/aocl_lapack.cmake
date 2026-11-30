@@ -47,7 +47,7 @@ if(ENABLE_AOCL_LAPACK)
     # Source selection (precedence: local path > submodules > git clone).
     set(LAPACK_PATH "" CACHE STRING "Local path of AOCL-LAPACK source (parent dir containing 'libflame'); overrides submodules/git")
     set(LAPACK_GIT_REPOSITORY "https://github.com/amd/libflame.git" CACHE STRING "AOCL-LAPACK (libflame) git repository (used when submodules are off and LAPACK_PATH is empty)")
-    set(LAPACK_GIT_TAG "master" CACHE STRING "AOCL-LAPACK (libflame) git branch/tag")
+    set(LAPACK_GIT_TAG "6.0.0" CACHE STRING "AOCL-LAPACK (libflame) git branch/tag")
 
     # Per-component threading / DTL (inherit => identical to the global values).
     aocl_resolve_component(LAPACK)

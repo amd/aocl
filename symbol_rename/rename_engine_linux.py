@@ -271,17 +271,6 @@ def _replace_first_nested_component(symbol, n_index, prefix_token):
     first_component = symbol[start:end]
     replaced_component = f"{prefix_token}{first_component}"
 
-    # Avoid duplicate replacement when already prefixed (see
-    # _type_enum_already_prefixed(): a bare prefix like "aocl" is also a
-    # coincidental textual prefix of unrelated namespaces such as
-    # "aoclsparse", which must still get the namespace component renamed --
-    # otherwise the renamed binary's mangled namespace and the header's
-    # `namespace aoclsparse` alias (kept in sync via build_namespace_rename_map)
-    # go out of sync with callers that always apply the prefix, e.g. the C++
-    # template test's `namespace sp = <prefix>aoclsparse;`).
-    if _type_enum_already_prefixed(first_component, prefix_token):
-        return symbol
-
     encoded = f"{len(replaced_component)}{replaced_component}"
     return symbol[:i] + encoded + symbol[end:]
 
@@ -1002,33 +991,12 @@ def collect_aocl_lib_type_enum_names(header_files):
         names |= _collect_type_enum_names_from_content(c)
     return {n for n in names if _keep_type_enum_name(n)}
 
-def _type_enum_already_prefixed(name, prefix):
-    """True if `name` already carries `prefix` as a genuine leading token.
-
-    A plain `name.startswith(prefix)` is not enough: when `prefix` itself has
-    no trailing separator (e.g. the user picks "aocl" or "AOCL" -> "aocl"),
-    it is also a coincidental TEXTUAL prefix of unrelated AOCL family names
-    that must still be renamed for coexistence -- e.g. "aoclsparse_mat_descr"
-    (family "aoclsparse_") textually starts with "aocl" without the name
-    actually carrying an "aocl"-branding token. Only treat `name` as already
-    branded when `prefix` supplies its own word boundary (ends in '_'), which
-    is the one case this guard exists for: a name like
-    "aocl_compression_desc" that is inherently spelled with AOCL's own
-    "aocl_" convention, so renaming with prefix "aocl_" must not double it to
-    "aocl_aocl_compression_desc". Renaming "aoclsparse_mat_descr" with prefix
-    "aocl" is exactly the case this used to (incorrectly) skip, leaving the
-    header's type name out of sync with the objcopy-renamed function that
-    uses it (which is always renamed -- see should_rename_symbol()'s "does
-    NOT skip already-prefixed symbols" policy).
-    """
-    return prefix.endswith('_') and name.startswith(prefix)
-
 def apply_aocl_lib_type_enum_renames(content, prefix, names):
     """Prefix collected AOCL-lib enum/type identifiers (whole-word) so two
     renamed AOCL builds don't clash on their otherwise-unprefixed enums/types."""
     if not prefix or not names:
         return content
-    present = [n for n in names if n in content and not _type_enum_already_prefixed(n, prefix)]
+    present = [n for n in names if n in content]
     for n in sorted(present, key=len, reverse=True):
         content = re.sub(rf'(?<![A-Za-z0-9_]){re.escape(n)}(?![A-Za-z0-9_])',
                          prefix + n, content)
@@ -1208,14 +1176,6 @@ def _prefix_mangled_type_components(symbol, prefix_token, type_names, type_prefi
 
     def _repl(m):
         name = lookup[m.group(1)]
-        # Mirror apply_aocl_lib_type_enum_renames()/_type_enum_already_prefixed():
-        # a tag already carrying the branding prefix is left unchanged in the
-        # header, so skip it here too -- using the same boundary-aware check
-        # (only a prefix ending in '_' can make a name "already carry" it; a
-        # bare prefix like "aocl" is otherwise just a coincidental textual
-        # match of unrelated names such as "aoclsparse_...").
-        if _type_enum_already_prefixed(name, type_prefix):
-            return m.group(0)
         new_name = type_prefix + name
         return f'{len(new_name)}{new_name}'
 
