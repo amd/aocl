@@ -1,4 +1,4 @@
-NOTICE (AOCL Build-It-Yourself v.6.0)
+NOTICE (AOCL Build-It-Yourself v.6.0.1)
 
 This software incorporates code or materials from third parties.  AMD makes certain open-source software available via written request (identify product name, component name, version number) to Advanced Micro Devices, Inc., Attn: Software Legal Team, 7171 Southwest Pkwy, Austin, TX, 78735. AMD may charge you a reasonable fee for providing the source code.
 
@@ -421,7 +421,7 @@ Unless required by applicable law or agreed to in writing, software distributed 
 See the License for the specific language governing permissions and limitations under the License.
 
 -------------------------------------------------------------------------
-Third-Party Notices (AOCL-Compression v.6.0)
+Third-Party Notices (AOCL-Compression v.6.0.1)
 
 AMD copyrighted code (BSD-3-clause)
 Copyright Statements
