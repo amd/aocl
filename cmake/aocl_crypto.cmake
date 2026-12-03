@@ -83,7 +83,7 @@ if(ENABLE_AOCL_CRYPTO)
     # Source selection (precedence: local path > submodules > git clone).
     set(CRYPTO_PATH "" CACHE STRING "Local path of AOCL-Crypto source (parent dir containing 'aocl-crypto'); overrides submodules/git")
     set(CRYPTO_GIT_REPOSITORY "https://github.com/amd/aocl-crypto.git" CACHE STRING "AOCL-Crypto git repository (used when submodules are off and CRYPTO_PATH is empty)")
-    set(CRYPTO_GIT_TAG "main" CACHE STRING "AOCL-Crypto git branch/tag")
+    set(CRYPTO_GIT_TAG "6.0.0" CACHE STRING "AOCL-Crypto git branch/tag")
 
     # Per-component DTL (ALCP exposes ALCP_ENABLE_DEBUG_LOGGING).
     aocl_resolve_component(CRYPTO)

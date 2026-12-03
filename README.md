@@ -699,20 +699,25 @@ The following table lists the CMake variable used to set the name of the unified
 |---------------------------|---------------------------------------------------------------|
 | **AOCL_SINGLE_LIBRARY_NAME** | `-DAOCL_SINGLE_LIBRARY_NAME=<name>` sets the base name of the unified library (default `aocl`); this value is also used as the CMake project name. The produced binary is named after it: `<name>.dll` and `<name>.lib` on Windows, and `lib<name>.so` and `lib<name>.a` on Linux. |
 
+`-DSYMBOL_RENAME_PREFIX=<prefix>` enables symbol renaming during installation.
+The prefix is applied even when an original name already begins with it:
+for example, `aocl_` changes `aocl_compression_desc` to
+`aocl_aocl_compression_desc`. Symbol renaming is incompatible with AOCL-LibMem.
+
 ### CMake Options for AMD Architecture-Specific Optimizations
 
 The following table lists the CMake variable used to enable ISA-specific optimizations for AMD processors.
 
 | CMake Variable or Option  | Usage |
 |---------------------------|---------------------------------------------------------------|
-| **AMD_CONFIG**            | `-DAMD_CONFIG=<value>` to enable architecture-specific optimizations. Supported values: `zen`, `zen2`, `zen3`, `zen4`, `zen5`, `amdzen`. If not specified (empty), defaults to `amdzen` for generic AMD builds. |
+| **AMD_CONFIG**            | `-DAMD_CONFIG=<value>` to enable architecture-specific optimizations. Supported values: `zen`, `zen2`, `zen3`, `zen4`, `zen5`, `zen6`, `amdzen`. If not specified (empty), defaults to `amdzen` for generic AMD builds. |
 
 **AMD_CONFIG Impact on Libraries:**
 
 - **AOCL-BLAS (BLIS)**: Maps directly to `BLIS_CONFIG_FAMILY` configuration.
 - **AOCL-LAPACK (LibFlame)**: 
   - `zen`, `zen2`, `zen3` → AVX2-STRICT optimizations
-  - `zen4`, `zen5` → AVX512-STRICT optimizations
+  - `zen4`, `zen5`, `zen6` → AVX512-STRICT optimizations
   - Default: AVX2
 - **AOCL-LibM**: 
   - `zen` → Static dispatch with AVX2
@@ -720,22 +725,38 @@ The following table lists the CMake variable used to enable ISA-specific optimiz
   - `zen3` → Static dispatch with ZEN3
   - `zen4` → Static dispatch with ZEN4
   - `zen5` → Static dispatch with ZEN5
+  - `zen6` → Static dispatch with ZEN6
   - Default: Dynamic dispatch (runtime detection)
 - **AOCL-DA**:
     - `zen`, `zen2` → `znver2`
     - `zen3` → `znver3`
     - `zen4` → `znver4`
     - `zen5` → `znver5`
+    - `zen6` → `znver6`
     - `amdzen` → `dynamic`
     - Default: `dynamic`
 - **AOCL-Sparse**:
     - `zen`, `zen2`, `zen3` → `OFF` (AVX512 code paths disabled at build time)
-    - `zen4`, `zen5`, `amdzen` → `ON` (AVX512 code paths enabled at build time)
+    - `zen4`, `zen5`, `zen6`, `amdzen` → `ON` (AVX512 code paths enabled at build time)
     - Default: `ON`
     - Runtime dispatch remains automatic and can be guided using `AOCL_ENABLE_INSTRUCTIONS`
+- **AOCL-Compression** (`AOCL_MAX_ISA_LEVEL`, UNIX only — ignored on Windows):
+    - `zen`, `zen2`, `zen3` → `AVX2`
+    - `zen4`, `zen5`, `zen6`, `amdzen` → `AVX512`
+    - Default: `AVX512`
+- **AOCL-FFTZ** (`ENABLE_INSTRUCTIONS_UPTO`):
+    - `zen`, `zen2`, `zen3` → `AVX256`
+    - `zen4`, `zen5`, `zen6`, `amdzen` → `AVX512`
+    - Default: `AVX512`
+- **AOCL-LibMem** (`ALMEM_ARCH`, UNIX/x86 only):
+    - `zen` → `zen1`; `zen2`…`zen6` → `zen2`…`zen6` (forces that micro-architecture and disables LibMem's own dynamic dispatch)
+    - `amdzen` / unset → auto-detect (dynamic dispatch)
+
+**Note:** AOCL-Utils, AOCL-Crypto, OpenRNG, AOCL-DLP and AOCL-ScaLAPACK do not
+expose a compile-time architecture switch (they auto-detect / dispatch at
+runtime), so `AMD_CONFIG` does not change how they are built.
 
 **Examples:**
-
 ```bash
 # Build with Zen 4 optimizations (AVX512 for LAPACK and LibM)
 $ cmake --preset aocl-linux-make-lp-ga-gcc-config -DAMD_CONFIG=zen4 --fresh
@@ -797,40 +818,39 @@ internet access.
 
 ### CMake Options to Set GIT Repository and Tag/Branch
 
-The following table lists CMake variables to specify the GIT repository
-and tag or branch name for cloning individual AOCL libraries. If the
-source code path is not provided, CMake uses the specified GIT
-repository and tag or branch. This is useful for building source code
-from the `dev` branch of individual libraries. If neither the source
-code path nor the GIT repository and tag are provided, CMake defaults to
-the repository and branch/tag for the AOCL stable public release.
+The following table lists CMake variables to specify the Git repository
+and tag or branch used when cloning individual AOCL libraries. An explicit
+component source path takes precedence, followed by a submodule checkout
+when `USE_SOURCES_FROM_SUBMODULES=ON` (the default). Otherwise CMake clones
+the configured repository and tag or branch. Existing CMake cache values
+remain in effect until changed or the cache is refreshed.
 
 | CMake Variable or Option    | Default Value                                      | Usage |
 |-----------------------------|----------------------------------------------------|-----------------------------------------------------------|
 | **UTILS_GIT_REPOSITORY**    | <https://github.com/amd/aocl-utils.git>            | `-DUTILS_GIT_REPOSITORY=<AOCL-Utils Repository URL>` |
-| **UTILS_GIT_TAG**           | `main`                                             | `-DUTILS_GIT_TAG=<AOCL-Utils Git Tag or Branch Name>` |
+| **UTILS_GIT_TAG**           | `6.0.0`                                            | `-DUTILS_GIT_TAG=<AOCL-Utils Git Tag or Branch Name>` |
 | **BLAS_GIT_REPOSITORY**     | <https://github.com/amd/blis.git>                  | `-DBLAS_GIT_REPOSITORY=<AOCL-BLAS Repository URL>` |
-| **BLAS_GIT_TAG**            | `master`                                           | `-DBLAS_GIT_TAG=<AOCL-BLAS Git Tag or Branch Name>` |
+| **BLAS_GIT_TAG**            | `6.0.0`                                            | `-DBLAS_GIT_TAG=<AOCL-BLAS Git Tag or Branch Name>` |
 | **LAPACK_GIT_REPOSITORY**   | <https://github.com/amd/libflame.git>              | `-DLAPACK_GIT_REPOSITORY=<AOCL-LAPACK Repository URL>` |
-| **LAPACK_GIT_TAG**          | `master`                                           | `-DLAPACK_GIT_TAG=<AOCL-LAPACK Git Tag or Branch Name>` |
+| **LAPACK_GIT_TAG**          | `6.0.0`                                            | `-DLAPACK_GIT_TAG=<AOCL-LAPACK Git Tag or Branch Name>` |
 | **SPARSE_GIT_REPOSITORY**   | <https://github.com/amd/aocl-sparse.git>           | `-DSPARSE_GIT_REPOSITORY=<AOCL-Sparse Repository URL>` |
-| **SPARSE_GIT_TAG**          | `master`                                           | `-DSPARSE_GIT_TAG=<AOCL-Sparse Git Tag or Branch Name>` |
+| **SPARSE_GIT_TAG**          | `6.0.0`                                            | `-DSPARSE_GIT_TAG=<AOCL-Sparse Git Tag or Branch Name>` |
 | **CRYPTO_GIT_REPOSITORY**   | <https://github.com/amd/aocl-crypto.git>           | `-DCRYPTO_GIT_REPOSITORY=<AOCL-Cryptography Repository URL>` |
-| **CRYPTO_GIT_TAG**          | `main`                                             | `-DCRYPTO_GIT_TAG=<AOCL-Cryptography Git Tag or Branch Name>` |
+| **CRYPTO_GIT_TAG**          | `6.0.0`                                            | `-DCRYPTO_GIT_TAG=<AOCL-Cryptography Git Tag or Branch Name>` |
 | **LIBM_GIT_REPOSITORY**     | <https://github.com/amd/aocl-libm-ose.git>         | `-DLIBM_GIT_REPOSITORY=<AOCL-LibM Repository URL>` |
-| **LIBM_GIT_TAG**            | `master`                                           | `-DLIBM_GIT_TAG=<AOCL-LibM Git Tag or Branch Name>` |
+| **LIBM_GIT_TAG**            | `6.0.0`                                            | `-DLIBM_GIT_TAG=<AOCL-LibM Git Tag or Branch Name>` |
 | **COMPRESSION_GIT_REPOSITORY** | <https://github.com/amd/aocl-compression.git>   | `-DCOMPRESSION_GIT_REPOSITORY=<AOCL-Compression Repository URL>` |
-| **COMPRESSION_GIT_TAG**     | `amd-main`                                         | `-DCOMPRESSION_GIT_TAG=<AOCL-Compression Git Tag or Branch Name>` |
+| **COMPRESSION_GIT_TAG**     | `6.0.1`                                            | `-DCOMPRESSION_GIT_TAG=<AOCL-Compression Git Tag or Branch Name>` |
 | **DA_GIT_REPOSITORY**       | <https://github.com/amd/aocl-data-analytics.git>   | `-DDA_GIT_REPOSITORY=<AOCL-Data-Analytics Repository URL>` |
-| **DA_GIT_TAG**              | `main`                                             | `-DDA_GIT_TAG=<AOCL-Data-Analytics Git Tag or Branch Name>` |
+| **DA_GIT_TAG**              | `6.0.0`                                            | `-DDA_GIT_TAG=<AOCL-Data-Analytics Git Tag or Branch Name>` |
 | **LIBMEM_GIT_REPOSITORY**   | <https://github.com/amd/aocl-libmem.git>           | `-DLIBMEM_GIT_REPOSITORY=<AOCL-LibMem Repository URL>` |
-| **LIBMEM_GIT_TAG**          | `main`                                             | `-DLIBMEM_GIT_TAG=<AOCL-LibMem Git Tag or Branch Name>` |
+| **LIBMEM_GIT_TAG**          | `6.0.0`                                            | `-DLIBMEM_GIT_TAG=<AOCL-LibMem Git Tag or Branch Name>` |
 | **FFTZ_GIT_REPOSITORY**     | <https://github.com/amd/aocl-fftz.git>             | `-DFFTZ_GIT_REPOSITORY=<AOCL-FFTZ Repository URL>` |
-| **FFTZ_GIT_TAG**            | `amd-main`                                         | `-DFFTZ_GIT_TAG=<AOCL-FFTZ Git Tag or Branch Name>` |
+| **FFTZ_GIT_TAG**            | `6.0.0`                                            | `-DFFTZ_GIT_TAG=<AOCL-FFTZ Git Tag or Branch Name>` |
 | **OPENRNG_GIT_REPOSITORY**  | <https://github.com/amd/openrng.git>               | `-DOPENRNG_GIT_REPOSITORY=<AOCL-OpenRNG Repository URL>` |
-| **OPENRNG_GIT_TAG**         | `main`                                             | `-DOPENRNG_GIT_TAG=<AOCL-OpenRNG Git Tag or Branch Name>` |
+| **OPENRNG_GIT_TAG**         | `6.0.0`                                            | `-DOPENRNG_GIT_TAG=<AOCL-OpenRNG Git Tag or Branch Name>` |
 | **DLP_GIT_REPOSITORY**      | <https://github.com/amd/aocl-dlp.git>              | `-DDLP_GIT_REPOSITORY=<AOCL-DLP Repository URL>` |
-| **DLP_GIT_TAG**             | `master`                                           | `-DDLP_GIT_TAG=<AOCL-DLP Git Tag or Branch Name>` |
+| **DLP_GIT_TAG**             | `6.0.0`                                            | `-DDLP_GIT_TAG=<AOCL-DLP Git Tag or Branch Name>` |
 
 ## Build Troubleshooting
 

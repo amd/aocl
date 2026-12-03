@@ -365,6 +365,8 @@ if(_aocl_shared AND NOT WIN32)
     set_target_properties(${PROJECT_NAME} PROPERTIES
         POSITION_INDEPENDENT_CODE ON
         LINKER_LANGUAGE CXX)
+    # Keep internal BLAS/LAPACK calls from binding to consumer-provided symbols.
+    target_link_options(${PROJECT_NAME} PRIVATE "LINKER:-Bsymbolic-functions")
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         # Use LLVM's lld for Clang/AOCC: harmless for plain ELF objects and the
         # safer choice across the mixed C/C++/Fortran object set.

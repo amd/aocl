@@ -30,7 +30,7 @@ if(ENABLE_AOCL_FFTZ)
     # Source selection (precedence: local path > submodules > git clone).
     set(FFTZ_PATH "" CACHE STRING "Local path of AOCL-FFTZ source (parent dir containing 'aocl-fftz'); overrides submodules/git")
     set(FFTZ_GIT_REPOSITORY "https://github.com/amd/aocl-fftz.git" CACHE STRING "AOCL-FFTZ git repository (used when submodules are off and FFTZ_PATH is empty)")
-    set(FFTZ_GIT_TAG "amd-main" CACHE STRING "AOCL-FFTZ git branch/tag")
+    set(FFTZ_GIT_TAG "6.0.0" CACHE STRING "AOCL-FFTZ git branch/tag")
 
     # Per-component threading (inherit => identical to the global value).
     aocl_resolve_component(FFTZ)
@@ -45,6 +45,8 @@ if(ENABLE_AOCL_FFTZ)
         set(BUILD_SHARED_LIBS OFF)
         set(BUILD_STATIC_LIBS          ON         CACHE BOOL "" FORCE)
         set(ENABLE_MULTI_THREADING     ${_fftz_mt} CACHE BOOL "" FORCE)
+        # AMD_CONFIG-derived max AVX instruction set for FFTZ kernels.
+        set(ENABLE_INSTRUCTIONS_UPTO   "${FFTZ_ISA_CONFIG}" CACHE STRING "" FORCE)
         set(AOCL_TEST_COVERAGE         OFF        CACHE BOOL "" FORCE)
         set(BUILD_DOC                  OFF        CACHE BOOL "" FORCE)
         set(BUILD_THIRD_PARTY_WRAPPERS OFF        CACHE BOOL "" FORCE)

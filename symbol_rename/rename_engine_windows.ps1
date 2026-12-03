@@ -70,10 +70,7 @@ if ([string]::IsNullOrEmpty($tok)) {
     exit 1
 }
 
-# Branding prefix for embedded C type tags in mangled C++ symbols. The C++
-# NAMESPACE keeps the case-preserved $tok (AOCL_aoclsparse), but type tags use
-# the lowercase branding $typeTok (aocl_aoclsparse_status) to match the renamed
-# headers. Identical for lowercase prefixes.
+# C++ namespaces keep the user's case; embedded C type tags use lowercase.
 $typeTok = $tok.ToLowerInvariant()
 
 # -- ABI / std exclusion patterns (mirror rename_symbols.cmake) --
@@ -241,9 +238,6 @@ function Prefix-ItaniumTypes([string]$sym) {
     return $itaniumTypeRx.Replace($sym, {
         param($m)
         $name = $script:itaniumTypeLookup[$m.Groups[1].Value]
-        # Mirror the header coexistence pass: a tag already carrying the branding
-        # prefix is left unchanged, so skip it here too.
-        if ($name.StartsWith($script:typeTok)) { return $m.Value }
         $new  = $script:typeTok + $name
         return "$($new.Length)$new"
     })
@@ -253,7 +247,6 @@ function Prefix-MsvcTypes([string]$sym) {
     return $msvcTypeRx.Replace($sym, {
         param($m)
         $name = $m.Groups[1].Value
-        if ($name.StartsWith($script:typeTok)) { return $m.Value }
         return $script:typeTok + $name
     })
 }
@@ -319,7 +312,6 @@ function Rename-Itanium([string]$sym) {
         if ($afterDigits + $origLen -gt $sym.Length) { return (Prefix-ItaniumTypes $sym) }
         $firstComp = $sym.Substring($afterDigits, $origLen)
     }
-    if ($firstComp.StartsWith($tok)) { return (Prefix-ItaniumTypes $sym) }
     $newComp = $tok + $firstComp
     $tailStart = $head.Length + $m.Groups[2].Length + $origLen
     $tail = $sym.Substring($tailStart)
@@ -441,7 +433,6 @@ function Rename-Msvc([string]$sym) {
     }
 
     $tail = $sym.Substring($injectAt)
-    if ($tail.StartsWith($useTok)) { return (Prefix-MsvcTypes $sym) }
     return (Prefix-MsvcTypes ($sym.Substring(0, $injectAt) + $useTok + $tail))
 }
 
@@ -541,6 +532,7 @@ exit 0
     exit 0
 }
 elseif ($Mode -eq 'headers') {
+$ErrorActionPreference = 'Stop'
 $mapFile     = $MapFile
 $incDir      = $IncludeDir
 $upperPrefix = $UpperPrefix
@@ -803,7 +795,7 @@ foreach ($hdr in $headers) {
 $aoclMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 foreach ($n in $aoclNames) {
     if (-not (Test-KeepTypeEnum $n)) { continue }
-    if ($n.StartsWith($lowerPrefix) -or $map.ContainsKey($n)) { continue }
+    if ($map.ContainsKey($n)) { continue }
     $aoclMap[$n] = ($lowerPrefix + $n)
 }
 Write-Host ("AOCL-lib enum/type identifiers for coexistence: {0}" -f $aoclMap.Count)

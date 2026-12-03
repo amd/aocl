@@ -42,7 +42,7 @@ if(ENABLE_AOCL_DA)
     # Source selection (precedence: local path > submodules > git clone).
     set(DA_PATH "" CACHE STRING "Local path of AOCL-DA source (parent dir containing 'aocl-data-analytics'); overrides submodules/git")
     set(DA_GIT_REPOSITORY "https://github.com/amd/aocl-data-analytics.git" CACHE STRING "AOCL-DA git repository (used when submodules are off and DA_PATH is empty)")
-    set(DA_GIT_TAG "main" CACHE STRING "AOCL-DA git branch/tag")
+    set(DA_GIT_TAG "6.0.0" CACHE STRING "AOCL-DA git branch/tag")
 
     # Boost (header-only, >=1.66). Honour an existing BOOST_ROOT, otherwise fall
     # back to the in-repo local copy.

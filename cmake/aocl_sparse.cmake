@@ -40,7 +40,7 @@ if(ENABLE_AOCL_SPARSE)
     # Source selection (precedence: local path > submodules > git clone).
     set(SPARSE_PATH "" CACHE STRING "Local path of AOCL-Sparse source (parent dir containing 'aocl-sparse'); overrides submodules/git")
     set(SPARSE_GIT_REPOSITORY "https://github.com/amd/aocl-sparse.git" CACHE STRING "AOCL-Sparse git repository (used when submodules are off and SPARSE_PATH is empty)")
-    set(SPARSE_GIT_TAG "master" CACHE STRING "AOCL-Sparse git branch/tag")
+    set(SPARSE_GIT_TAG "6.0.0" CACHE STRING "AOCL-Sparse git branch/tag")
 
     # Per-component threading (inherit => identical to the global value).
     aocl_resolve_component(SPARSE)

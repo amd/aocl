@@ -271,10 +271,6 @@ def _replace_first_nested_component(symbol, n_index, prefix_token):
     first_component = symbol[start:end]
     replaced_component = f"{prefix_token}{first_component}"
 
-    # Avoid duplicate replacement when already prefixed.
-    if first_component.startswith(prefix_token):
-        return symbol
-
     encoded = f"{len(replaced_component)}{replaced_component}"
     return symbol[:i] + encoded + symbol[end:]
 
@@ -1000,7 +996,7 @@ def apply_aocl_lib_type_enum_renames(content, prefix, names):
     renamed AOCL builds don't clash on their otherwise-unprefixed enums/types."""
     if not prefix or not names:
         return content
-    present = [n for n in names if n in content and not n.startswith(prefix)]
+    present = [n for n in names if n in content]
     for n in sorted(present, key=len, reverse=True):
         content = re.sub(rf'(?<![A-Za-z0-9_]){re.escape(n)}(?![A-Za-z0-9_])',
                          prefix + n, content)
@@ -1180,10 +1176,6 @@ def _prefix_mangled_type_components(symbol, prefix_token, type_names, type_prefi
 
     def _repl(m):
         name = lookup[m.group(1)]
-        # Mirror apply_aocl_lib_type_enum_renames(): a tag already carrying the
-        # branding prefix is left unchanged in the header, so skip it here too.
-        if name.startswith(type_prefix):
-            return m.group(0)
         new_name = type_prefix + name
         return f'{len(new_name)}{new_name}'
 

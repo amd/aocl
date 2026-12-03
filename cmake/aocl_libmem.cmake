@@ -33,7 +33,7 @@ if(ENABLE_AOCL_LIBMEM)
     # Source selection (precedence: local path > submodules > git clone).
     set(LIBMEM_PATH "" CACHE STRING "Local path of AOCL-LibMem source (parent dir containing 'aocl-libmem'); overrides submodules/git")
     set(LIBMEM_GIT_REPOSITORY "https://github.com/amd/aocl-libmem.git" CACHE STRING "AOCL-LibMem git repository (used when submodules are off and LIBMEM_PATH is empty)")
-    set(LIBMEM_GIT_TAG "main" CACHE STRING "AOCL-LibMem git branch/tag")
+    set(LIBMEM_GIT_TAG "6.0.0" CACHE STRING "AOCL-LibMem git branch/tag")
 
     block()
         # Static PIC archive for the merge. LibMem builds both shared and static
@@ -42,6 +42,10 @@ if(ENABLE_AOCL_LIBMEM)
         set(BUILD_SHARED_LIBS OFF)
         set(ALMEM_DYN_DISPATCH    ON CACHE BOOL "" FORCE)
         set(AOCL_LIBMEM_SUBPROJECT ON CACHE BOOL "" FORCE)
+        # Forcing a specific uarch makes LibMem disable its own dynamic dispatch.
+        if(LIBMEM_ARCH_CONFIG)
+            set(ALMEM_ARCH "${LIBMEM_ARCH_CONFIG}" CACHE STRING "" FORCE)
+        endif()
 
         aocl_tb_declare_source(aocl_libmem LIBMEM aocl-libmem)
         FetchContent_MakeAvailable(aocl_libmem)

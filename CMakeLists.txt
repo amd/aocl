@@ -151,12 +151,12 @@ else()
 endif()
 
 # Set AMD ISA (Instruction Set Architecture) for optimized builds
-set(AMD_CONFIG "" CACHE STRING "AMD ISA target (empty, zen, zen2, zen3, zen4, zen5, amdzen)")
-set_property(CACHE AMD_CONFIG PROPERTY STRINGS "" "zen" "zen2" "zen3" "zen4" "zen5" "amdzen")
+set(AMD_CONFIG "" CACHE STRING "AMD ISA target (empty, zen, zen2, zen3, zen4, zen5, zen6, amdzen)")
+set_property(CACHE AMD_CONFIG PROPERTY STRINGS "" "zen" "zen2" "zen3" "zen4" "zen5" "zen6" "amdzen")
 
 # Validate AMD_CONFIG value if provided
-if(AMD_CONFIG AND NOT AMD_CONFIG MATCHES "^(zen|zen2|zen3|zen4|zen5|amdzen)$")
-    message(FATAL_ERROR "Invalid AMD_CONFIG value: ${AMD_CONFIG}. Supported values: zen, zen2, zen3, zen4, zen5, amdzen")
+if(AMD_CONFIG AND NOT AMD_CONFIG MATCHES "^(zen|zen2|zen3|zen4|zen5|zen6|amdzen)$")
+    message(FATAL_ERROR "Invalid AMD_CONFIG value: ${AMD_CONFIG}. Supported values: zen, zen2, zen3, zen4, zen5, zen6, amdzen")
 endif()
 
 # Set AOCL-BLAS configuration family based on AMD_CONFIG
@@ -172,7 +172,7 @@ endif()
 if(AMD_CONFIG STREQUAL "zen" OR AMD_CONFIG STREQUAL "zen2" OR AMD_CONFIG STREQUAL "zen3")
     set(LF_ISA_CONFIG "AVX2-STRICT" CACHE STRING "LibFlame ISA configuration" FORCE)
     message(STATUS "LF_ISA_CONFIG set to: AVX2-STRICT (based on AMD_CONFIG=${AMD_CONFIG})")
-elseif(AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5")
+elseif(AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5" OR AMD_CONFIG STREQUAL "zen6")
     set(LF_ISA_CONFIG "AVX512-STRICT" CACHE STRING "LibFlame ISA configuration" FORCE)
     message(STATUS "LF_ISA_CONFIG set to: AVX512-STRICT (based on AMD_CONFIG=${AMD_CONFIG})")
 else()
@@ -184,7 +184,7 @@ endif()
 if(AMD_CONFIG STREQUAL "zen")
     set(ALM_STATIC_DISPATCH_OPTION "AVX2" CACHE STRING "LibM ISA configuration" FORCE)
     message(STATUS "ALM_STATIC_DISPATCH_OPTION set to: AVX2 (based on AMD_CONFIG=${AMD_CONFIG})")
-elseif(AMD_CONFIG STREQUAL "zen2" OR AMD_CONFIG STREQUAL "zen3" OR AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5")
+elseif(AMD_CONFIG STREQUAL "zen2" OR AMD_CONFIG STREQUAL "zen3" OR AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5" OR AMD_CONFIG STREQUAL "zen6")
     string(TOUPPER "${AMD_CONFIG}" ALM_DISPATCH_UPPER)
     set(ALM_STATIC_DISPATCH_OPTION "${ALM_DISPATCH_UPPER}" CACHE STRING "LibM static dispatch option" FORCE)
     message(STATUS "ALM_STATIC_DISPATCH_OPTION set to: ${ALM_DISPATCH_UPPER})")
@@ -206,6 +206,9 @@ elseif(AMD_CONFIG STREQUAL "zen4")
 elseif(AMD_CONFIG STREQUAL "zen5")
     set(DA_ISA_CONFIG "znver5" CACHE STRING "AOCL-DA ISA config" FORCE)
     message(STATUS "AOCL-DA DA_ISA_CONFIG set to: ${DA_ISA_CONFIG} (based on AMD_CONFIG=${AMD_CONFIG})")
+elseif(AMD_CONFIG STREQUAL "zen6")
+    set(DA_ISA_CONFIG "znver6" CACHE STRING "AOCL-DA ISA config" FORCE)
+    message(STATUS "AOCL-DA DA_ISA_CONFIG set to: ${DA_ISA_CONFIG} (based on AMD_CONFIG=${AMD_CONFIG})")
 elseif(AMD_CONFIG STREQUAL "amdzen")
     set(DA_ISA_CONFIG "dynamic" CACHE STRING "AOCL-DA ISA config" FORCE)
     message(STATUS "AOCL-DA DA_ISA_CONFIG set to: ${DA_ISA_CONFIG} (based on AMD_CONFIG=${AMD_CONFIG})")
@@ -218,12 +221,48 @@ endif()
 if(AMD_CONFIG STREQUAL "zen" OR AMD_CONFIG STREQUAL "zen2" OR AMD_CONFIG STREQUAL "zen3")
     set(SPARSE_ISA_CONFIG OFF CACHE BOOL "Enable AVX512 support for AOCL-Sparse" FORCE)
     message(STATUS "AOCL-Sparse SPARSE_ISA_CONFIG set to: ${SPARSE_ISA_CONFIG} (based on AMD_CONFIG=${AMD_CONFIG})")
-elseif(AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5" OR AMD_CONFIG STREQUAL "amdzen")
+elseif(AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5" OR AMD_CONFIG STREQUAL "zen6" OR AMD_CONFIG STREQUAL "amdzen")
     set(SPARSE_ISA_CONFIG ON CACHE BOOL "Enable AVX512 support for AOCL-Sparse" FORCE)
     message(STATUS "AOCL-Sparse SPARSE_ISA_CONFIG set to: ${SPARSE_ISA_CONFIG} (based on AMD_CONFIG=${AMD_CONFIG})")
 else()
     set(SPARSE_ISA_CONFIG ON CACHE BOOL "Enable AVX512 support for AOCL-Sparse")
     message(STATUS "AOCL-Sparse SPARSE_ISA_CONFIG set to default: ON")
+endif()
+
+# AOCL-Compression max ISA level from AMD_CONFIG (UNIX only); AVX512 for zen4+.
+if(AMD_CONFIG STREQUAL "zen" OR AMD_CONFIG STREQUAL "zen2" OR AMD_CONFIG STREQUAL "zen3")
+    set(COMPRESSION_ISA_CONFIG "AVX2" CACHE STRING "AOCL-Compression max ISA level" FORCE)
+    message(STATUS "AOCL-Compression COMPRESSION_ISA_CONFIG set to: AVX2 (based on AMD_CONFIG=${AMD_CONFIG})")
+elseif(AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5" OR AMD_CONFIG STREQUAL "zen6" OR AMD_CONFIG STREQUAL "amdzen")
+    set(COMPRESSION_ISA_CONFIG "AVX512" CACHE STRING "AOCL-Compression max ISA level" FORCE)
+    message(STATUS "AOCL-Compression COMPRESSION_ISA_CONFIG set to: AVX512 (based on AMD_CONFIG=${AMD_CONFIG})")
+else()
+    set(COMPRESSION_ISA_CONFIG "AVX512" CACHE STRING "AOCL-Compression max ISA level")
+    message(STATUS "AOCL-Compression COMPRESSION_ISA_CONFIG set to default: AVX512")
+endif()
+
+# AOCL-FFTZ max AVX instruction set from AMD_CONFIG; AVX512 for zen4+, else AVX256.
+if(AMD_CONFIG STREQUAL "zen" OR AMD_CONFIG STREQUAL "zen2" OR AMD_CONFIG STREQUAL "zen3")
+    set(FFTZ_ISA_CONFIG "AVX256" CACHE STRING "AOCL-FFTZ max AVX instruction set" FORCE)
+    message(STATUS "AOCL-FFTZ FFTZ_ISA_CONFIG set to: AVX256 (based on AMD_CONFIG=${AMD_CONFIG})")
+elseif(AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5" OR AMD_CONFIG STREQUAL "zen6" OR AMD_CONFIG STREQUAL "amdzen")
+    set(FFTZ_ISA_CONFIG "AVX512" CACHE STRING "AOCL-FFTZ max AVX instruction set" FORCE)
+    message(STATUS "AOCL-FFTZ FFTZ_ISA_CONFIG set to: AVX512 (based on AMD_CONFIG=${AMD_CONFIG})")
+else()
+    set(FFTZ_ISA_CONFIG "AVX512" CACHE STRING "AOCL-FFTZ max AVX instruction set")
+    message(STATUS "AOCL-FFTZ FFTZ_ISA_CONFIG set to default: AVX512")
+endif()
+
+# AOCL-LibMem forced Zen uarch from AMD_CONFIG (UNIX/x86); amdzen/empty = auto.
+if(AMD_CONFIG STREQUAL "zen")
+    set(LIBMEM_ARCH_CONFIG "zen1" CACHE STRING "AOCL-LibMem forced Zen architecture" FORCE)
+    message(STATUS "AOCL-LibMem LIBMEM_ARCH_CONFIG set to: zen1 (based on AMD_CONFIG=${AMD_CONFIG})")
+elseif(AMD_CONFIG STREQUAL "zen2" OR AMD_CONFIG STREQUAL "zen3" OR AMD_CONFIG STREQUAL "zen4" OR AMD_CONFIG STREQUAL "zen5" OR AMD_CONFIG STREQUAL "zen6")
+    set(LIBMEM_ARCH_CONFIG "${AMD_CONFIG}" CACHE STRING "AOCL-LibMem forced Zen architecture" FORCE)
+    message(STATUS "AOCL-LibMem LIBMEM_ARCH_CONFIG set to: ${AMD_CONFIG} (based on AMD_CONFIG=${AMD_CONFIG})")
+else()
+    set(LIBMEM_ARCH_CONFIG "" CACHE STRING "AOCL-LibMem forced Zen architecture")
+    message(STATUS "AOCL-LibMem LIBMEM_ARCH_CONFIG set to default: (auto-detect / dynamic dispatch)")
 endif()
 
 set(ENABLE_ADDON "" CACHE STRING "Configure with specific addons using a ';'-separated list")
@@ -351,7 +390,11 @@ function(add_symbol_renaming_target)
         # separate cmake -P process, so pass a resolved path/flag (not a target).
         if(ENABLE_MULTITHREADING)
             if(WIN32)
-                if(AOCL_TB_FORTRAN_LIBDIR AND EXISTS "${AOCL_TB_FORTRAN_LIBDIR}/libiomp5md.lib")
+                # Threaded non-Fortran builds (e.g. FFTZ) still need OpenMP at the
+                # renamed-DLL re-link: prefer the build's OpenMP lib, else libiomp5md.
+                if(OpenMP_libomp_LIBRARY AND EXISTS "${OpenMP_libomp_LIBRARY}")
+                    list(APPEND _aocl_external_libs "${OpenMP_libomp_LIBRARY}")
+                elseif(AOCL_TB_FORTRAN_LIBDIR AND EXISTS "${AOCL_TB_FORTRAN_LIBDIR}/libiomp5md.lib")
                     list(APPEND _aocl_external_libs "${AOCL_TB_FORTRAN_LIBDIR}/libiomp5md.lib")
                 endif()
             elseif(OpenMP_libomp_LIBRARY AND EXISTS "${OpenMP_libomp_LIBRARY}")
@@ -460,9 +503,27 @@ function(add_symbol_renaming_target)
         else()
             # Base runtime the recreated .so always needs: the aggregate carries
             # C++ objects but is re-linked with the C compiler driver, so libstdc++
-            # and libpthread are added explicitly. Every component third-party dep
-            # (Fortran runtime, OpenMP, OpenSSL, ...) comes from the shared list.
-            set(SO_ADDITIONAL_LIBS "-lstdc++" "-lpthread" ${_aocl_external_libs})
+            # and libpthread are added explicitly. libm is added for the same
+            # reason: the ORIGINAL libaocl.so is linked by CMake choosing the C++
+            # driver (g++) as its link language -- since C++ objects are always
+            # present (Utils/DA/Sparse/Crypto) -- and g++ auto-links libm as part
+            # of its own default spec, even with no explicit -lm anywhere in
+            # _runtime_libs (confirmed: `g++ -shared` with no -lm still records
+            # NEEDED libm.so.6; plain `gcc -shared` does not). The renamed re-link
+            # always uses the plain C compiler driver (${CMAKE_C_COMPILER} below),
+            # which gets no such freebie, so without a Fortran-bearing component
+            # (whose CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES happens to include "m")
+            # to mask it, the renamed .so silently drops its libm dependency and
+            # ships with unresolved sincos/sincosf-style references. Every OTHER
+            # component third-party dep (Fortran runtime, OpenMP, OpenSSL, ...)
+            # comes from the shared list.
+            set(SO_ADDITIONAL_LIBS "-lstdc++" "-lpthread" "-lm" ${_aocl_external_libs})
+            # The rename engine relinks with the C compiler directly, so pass the
+            # GNU-driver spelling of CMake's LINKER:-Bsymbolic-functions option.
+            set(_rename_shared_linker_flags "${CMAKE_SHARED_LINKER_FLAGS}")
+            if(AOCL_LINKAGE_EFFECTIVE STREQUAL "shared")
+                string(APPEND _rename_shared_linker_flags " -Wl,-Bsymbolic-functions")
+            endif()
             add_custom_target(rename_symbols
                 COMMAND ${CMAKE_COMMAND}
                         -DINSTALL_PATH=${INSTALL_PACKAGE_PATH}
@@ -471,7 +532,7 @@ function(add_symbol_renaming_target)
                         ${_create_so_arg}
                         "-DSO_LIBS=${SO_ADDITIONAL_LIBS}"
                         -DCOMPILER=${CMAKE_C_COMPILER}
-                        "-DLINKER_FLAGS=${CMAKE_SHARED_LINKER_FLAGS}"
+                        "-DLINKER_FLAGS=${_rename_shared_linker_flags}"
                         -P ${CMAKE_SOURCE_DIR}/symbol_rename/rename_symbols.cmake
                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
                 COMMENT "Symbol renaming (Linux) with ${SYMBOL_RENAME_PREFIX} prefix (run after install)"
@@ -496,7 +557,7 @@ function(add_symbol_renaming_target)
                             ${_create_so_arg}
                             \"-DSO_LIBS=${SO_ADDITIONAL_LIBS}\"
                             -DCOMPILER=${CMAKE_C_COMPILER}
-                            \"-DLINKER_FLAGS=${CMAKE_SHARED_LINKER_FLAGS}\"
+                            \"-DLINKER_FLAGS=${_rename_shared_linker_flags}\"
                             -DPRUNE_STAGING_LIBS=ON
                             -P \"\${RENAME_SCRIPT}\"
                     WORKING_DIRECTORY \"${CMAKE_SOURCE_DIR}\"

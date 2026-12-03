@@ -28,7 +28,7 @@ endif()
 # Discover which AOCL libraries the parent enabled
 # -----------------------------------------------------------------------------
 set(ENABLED_LIBS "")
-foreach(_lib UTILS BLAS LAPACK SPARSE CRYPTO LIBM COMPRESSION DA LIBMEM OPENRNG)
+foreach(_lib UTILS BLAS LAPACK SPARSE CRYPTO LIBM COMPRESSION DA LIBMEM OPENRNG FFTZ)
     if(ENABLE_AOCL_${_lib})
         list(APPEND ENABLED_LIBS "${_lib}")
     endif()
@@ -170,7 +170,7 @@ elseif(WIN32)
             set(FORTRAN_LIB_DIR "C:/Program Files (x86)/Intel/oneAPI/compiler/latest/lib")
         endif()
     endif()
-    if(FORTRAN_LIB_DIR)
+    if(FORTRAN_LIB_DIR AND (ENABLE_AOCL_LAPACK OR ENABLE_AOCL_DA))
         list(APPEND _AOCL_PLATFORM_SYSLIBS
             "${FORTRAN_LIB_DIR}/libifcoremd.lib" "${FORTRAN_LIB_DIR}/libircmd.lib"
             "${FORTRAN_LIB_DIR}/svml_dispmd.lib" "${FORTRAN_LIB_DIR}/ifmodintr.lib"
@@ -190,7 +190,9 @@ elseif(WIN32)
     endif()
 else()
     # Standalone fallback (POSIX): classic GCC runtime + optional OpenSSL.
-    list(APPEND _AOCL_PLATFORM_SYSLIBS gfortran quadmath)
+    if(ENABLE_AOCL_LAPACK OR ENABLE_AOCL_DA)
+        list(APPEND _AOCL_PLATFORM_SYSLIBS gfortran quadmath)
+    endif()
     if(ENABLE_AOCL_CRYPTO)
         list(APPEND _AOCL_PLATFORM_SYSLIBS crypto ssl)
     endif()
@@ -265,7 +267,7 @@ endfunction()
 
 # Helper: per-library compile defines. Avoids 9x duplication.
 function(_aocl_apply_lib_defines _target)
-    foreach(_lib BLAS LAPACK SPARSE LIBM COMPRESSION CRYPTO DA LIBMEM OPENRNG UTILS)
+    foreach(_lib BLAS LAPACK SPARSE LIBM COMPRESSION CRYPTO DA LIBMEM OPENRNG UTILS FFTZ)
         if(ENABLE_AOCL_${_lib})
             target_compile_definitions(${_target} PRIVATE ENABLE_${_lib})
         endif()
@@ -327,17 +329,6 @@ function(_aocl_add_test_executable _name _src _renamed _is_cpp)
         # so the C++ template test can alias the namespace correctly. For
         # non-uppercase prefixes (myprefix, myprefix__) raw == lowercase.
         list(APPEND _renamed_defs SYMBOL_PREFIX_TOKEN_RAW=${SYMBOL_RENAME_PREFIX})
-        # The header rewrite (apply_aocl_lib_type_enum_renames) leaves AOCL
-        # type/enum names that ALREADY start with the lowercase rename prefix
-        # UNCHANGED ("not n.startswith(prefix)"). The only such name this test
-        # redefines is aocl_compression_desc, which stays bare when the prefix
-        # is "aocl_" (i.e. renaming AOCL with its own prefix). Signal the test
-        # so it does not double-prefix that type. (Compression *functions* are
-        # linker symbols and ARE double-prefixed, so they are unaffected.)
-        string(FIND "aocl_compression_desc" "${SYMBOL_PREFIX_LOWER}" _acd_pos)
-        if(_acd_pos EQUAL 0)
-            list(APPEND _renamed_defs AOCL_COMPRESSION_DESC_KEPT_BARE)
-        endif()
         target_compile_definitions(${_name} PRIVATE ${_renamed_defs})
     else()
         target_compile_definitions(${_name} PRIVATE SYMBOL_PREFIX_STR="")

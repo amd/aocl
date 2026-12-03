@@ -25,6 +25,9 @@ void test_symbol_renaming(void);
 // Function to test AOCL OpenRNG
 void test_openrng(void);
 
+// Function to test AOCL-FFTZ (setup / execute / destroy)
+void test_fftz(void);
+
 #ifdef __cplusplus
 }
 #endif

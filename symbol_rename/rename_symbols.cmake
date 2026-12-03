@@ -455,16 +455,13 @@ macro(_rename_itanium_symbol SYM PREFIX_TOKEN)
                 if(_end LESS_EQUAL _sym_len)
                     string(SUBSTRING "${SYM}" ${_start} ${_name_len} _first_comp)
 
-                    # Avoid double-prefixing
-                    if(NOT "${_first_comp}" MATCHES "^${_tok}")
-                        set(_new_comp "${_tok}${_first_comp}")
-                        string(LENGTH "${_new_comp}" _new_comp_len)
+                    set(_new_comp "${_tok}${_first_comp}")
+                    string(LENGTH "${_new_comp}" _new_comp_len)
 
-                        # Rebuild: prefix + N + CV-quals + new_len + new_comp + rest
-                        string(SUBSTRING "${SYM}" 0 ${_i}   _head)  # everything up to (not incl) digit start
-                        string(SUBSTRING "${SYM}" ${_end} -1 _tail)  # everything after first component
-                        set(_RENAMED_SYM "${_head}${_new_comp_len}${_new_comp}${_tail}")
-                    endif()
+                    # Rebuild: prefix + N + CV-quals + new_len + new_comp + rest
+                    string(SUBSTRING "${SYM}" 0 ${_i}   _head)  # everything up to (not incl) digit start
+                    string(SUBSTRING "${SYM}" ${_end} -1 _tail)  # everything after first component
+                    set(_RENAMED_SYM "${_head}${_new_comp_len}${_new_comp}${_tail}")
                 endif()
             endif()
         endif()
@@ -644,8 +641,7 @@ macro(_rename_msvc_symbol SYM PREFIX_TOKEN)
                         math(EXPR _inject_at "${_lastAt0} + 1")
                     endif()
 
-                    # Build result with prefix injected at _inject_at, but
-                    # only if the segment isn't already prefixed (idempotent).
+                    # Build result with prefix injected at _inject_at.
                     # A FUNCTION-NAME injection (_inject_at == _op_len) uses the
                     # case-aware intelligent prefix; a NAMESPACE keeps _tok.
                     if(_inject_at EQUAL _op_len)
@@ -663,18 +659,7 @@ macro(_rename_msvc_symbol SYM PREFIX_TOKEN)
                     endif()
                     string(SUBSTRING "${SYM}" 0 ${_inject_at} _head)
                     string(SUBSTRING "${SYM}" ${_inject_at} -1 _tail)
-                    string(LENGTH "${_use_tok}" _tok_len)
-                    string(LENGTH "${_tail}" _tail_len)
-                    set(_already_prefixed FALSE)
-                    if(_tail_len GREATER_EQUAL _tok_len)
-                        string(SUBSTRING "${_tail}" 0 ${_tok_len} _tail_pfx)
-                        if("${_tail_pfx}" STREQUAL "${_use_tok}")
-                            set(_already_prefixed TRUE)
-                        endif()
-                    endif()
-                    if(NOT _already_prefixed)
-                        set(_RENAMED_SYM "${_head}${_use_tok}${_tail}")
-                    endif()
+                    set(_RENAMED_SYM "${_head}${_use_tok}${_tail}")
                 endif()
             endif()
 
@@ -1322,11 +1307,16 @@ message(STATUS "Original headers    : ${INSTALL_PATH}/include")
 message(STATUS "Renamed headers     : ${INSTALL_PATH}/renamed/include")
 
 # ---------------------------------------------------------------------------
-# 11. Prune renamed/lib down to the final umbrella library only
+# 11. Prune renamed/lib down to the final umbrella deliverable(s)
 # ---------------------------------------------------------------------------
 # Shared build:  keep aocl.dll + aocl.lib (Win) or libaocl.so (Linux)
 # Static build:  keep aocl_static.lib renamed to aocl.lib (Win)
 #                or libaocl.a (Linux, already correctly named)
+#
+# Linux is NOT mutually exclusive between static/shared: aocl_unified.cmake
+# ships BOTH libaocl.a and libaocl.so whenever a shared build is configured,
+# so the renamed output must keep both too -- libaocl.a unconditionally, plus
+# libaocl.so* (and any versioned symlinks) when CREATE_SO produced one.
 set(_renamed_dir "${INSTALL_PATH}/renamed/lib")
 file(GLOB _renamed_artifacts
     "${_renamed_dir}/*.lib"
@@ -1357,14 +1347,26 @@ if(_PLATFORM STREQUAL "Windows")
         list(APPEND _keep "${_renamed_dir}/${LIBNAME}.lib")
     endif()
 else()
+    # Linux static archive is always a real deliverable (mirrors
+    # aocl_unified.cmake shipping libaocl.a whether or not shared is also
+    # built); harmless to list even when it wasn't produced -- _keep is just
+    # a membership filter over whatever actually exists in _renamed_artifacts.
+    list(APPEND _keep "${_renamed_dir}/lib${LIBNAME}.a")
     if(CREATE_SO)
-        # Linux shared: keep lib${LIBNAME}.so (and any versioned symlinks).
+        # Also keep lib${LIBNAME}.so (and any versioned symlinks) -- shipped
+        # ALONGSIDE the static archive, not instead of it.
         file(GLOB _so_keepers "${_renamed_dir}/lib${LIBNAME}.so*")
         list(APPEND _keep ${_so_keepers})
-    else()
-        # Linux static: keep lib${LIBNAME}.a.
-        list(APPEND _keep "${_renamed_dir}/lib${LIBNAME}.a")
-    endif()
+     endif()
+endif()
+
+# The manifest sidecar (installed to INSTALL_PATH/lib by aocl_unified.cmake) is
+# a permanent deliverable and describes the same library content (renaming only
+# touches symbol names), so ship a copy next to the renamed library too. Copy
+# it before pruning and keep it, since the *.txt glob above would match it.
+if(EXISTS "${INSTALL_PATH}/lib/aocl_manifest.txt")
+    file(COPY "${INSTALL_PATH}/lib/aocl_manifest.txt" DESTINATION "${_renamed_dir}")
+    list(APPEND _keep "${_renamed_dir}/aocl_manifest.txt")
 endif()
 
 set(_removed 0)
@@ -1406,6 +1408,19 @@ if(PRUNE_STAGING_LIBS)
             # their *_static.lib re-run input.
             list(APPEND _staging_keep "${_staging_dir}/${LIBNAME}.lib")
         endif()
+    else()
+        # Linux: *.lib/*.dll/*.exp never match anything here, so this glob only
+        # ever catches *.txt -- which is BOTH this script's own intermediate
+        # objcopy map files (${_staging_dir}/${LIBNAME}_map.txt, combined_map.txt
+        # -- see "4. Map file generation" above, written into this same staging
+        # dir) AND the aocl_manifest.txt sidecar aocl_unified.cmake installs here
+        # as a PERMANENT deliverable (also embedded as an ELF section in
+        # libaocl.{a,so} -- not a staging leftover at all). Without this branch,
+        # _staging_keep stayed empty on Linux and aocl_manifest.txt was pruned
+        # right along with the real map.txt litter. Keep the manifest; let
+        # everything else the glob matched (the map.txt files) be pruned as
+        # originally intended.
+        list(APPEND _staging_keep "${_staging_dir}/aocl_manifest.txt")
     endif()
     set(_staging_removed 0)
     foreach(_f IN LISTS _staging_artifacts)
