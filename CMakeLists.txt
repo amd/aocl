@@ -89,6 +89,7 @@ option(ENABLE_AOCL_DLP "Check if we need to include AOCL-DLP into AOCL unified l
 option(ENABLE_AOCL_SCALAPACK "Build AOCL-ScaLAPACK as a separate library linked against the unified libaocl (not merged into it)" OFF)
 option(ENABLE_MULTITHREADING "Check if we need to enable multithreading" OFF)
 option(ENABLE_CBLAS "Check if we need to enable AOCL-BLAS CBLAS interface" ON)
+option(ENABLE_AOCL_DYNAMIC "Enable AOCL-BLAS (BLIS) dynamic selection of number of threads" ON)
 option(ENABLE_AMD_FLAGS "Check if we need to enable amd flags for AOCL-LAPACK library build" OFF)
 option(ENABLE_AMD_AOCC_FLAGS "Check if we need to enable amd aocc flags for AOCL-LAPACK library build" OFF)
 option(ENABLE_TRSM_PREINVERSION "Check if we need to enable trsm preinversion" ON)

@@ -85,6 +85,7 @@ if(ENABLE_AOCL_BLAS)
         set(BLAS_INT_SIZE            "${BLAS_INT_SIZE}"             CACHE STRING "" FORCE)
         set(COMPLEX_RETURN          "${COMPLEX_RETURN}"            CACHE STRING "" FORCE)
         set(ENABLE_TRSM_PREINVERSION ${ENABLE_TRSM_PREINVERSION}    CACHE BOOL   "" FORCE)
+        set(ENABLE_AOCL_DYNAMIC      "${ENABLE_AOCL_DYNAMIC}"       CACHE BOOL   "" FORCE)
         # Normal var (not cache FORCE): shares the user-facing ENABLE_AOCL_DTL cache
         # name, so FORCE would clobber it. CMP0126 NEW (BLIS >= 3.22) honours it.
         set(ENABLE_AOCL_DTL         "${_blas_dtl}")
